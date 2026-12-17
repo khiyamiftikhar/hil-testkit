@@ -1,7 +1,0 @@
-Metadata-Version: 2.4
-Name: hil-testkit
-Version: 0.1.0
-Summary: Hardware-in-the-loop test helpers: named boards on serial ports, reset, expect-with-timeout, run records.
-Requires-Python: >=3.9
-Requires-Dist: pytest>=8
-Requires-Dist: pyserial>=3.5
