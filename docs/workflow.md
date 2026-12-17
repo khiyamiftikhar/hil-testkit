@@ -88,7 +88,7 @@ A serial console in development builds, so the PC can ask for state and drive in
 - **Base commands from the kit:**
   - `ver`: build identity, project role or name, and anything the project adds (for example IP address).
   - `stat`: all counters on one line as `key=value` pairs. The project registers its counters; per-instance counters use a prefix (for example `peer2.rx_ok=41`).
-  - `in <name> <press|release|off>`: the input override below.
+  - `in <name> <press|release|off>`: the input override below. `<name>` is whatever name the project registered; `in list` prints the registered names.
 - **Project commands** are registered by the project with the same reply rules.
 - A command that fails replies `T> ERR <reason>`, so a test fails on the reply, not on a timeout.
 
@@ -96,6 +96,7 @@ A serial console in development builds, so the PC can ask for state and drive in
 
 Lets the PC press buttons (or drive any digital input) without bypassing the firmware's own input handling.
 
+- The kit knows nothing about what an input does. At startup the project registers each input with a name of its choosing and how to read it (for example a GPIO number and its active level). The kit only keeps a table of names, modes and read functions.
 - The project's input code reads one **effective level** per input through the kit's hook instead of reading the pin directly.
 - Each input is in one of three modes:
   - `off` (the default at boot): effective level = the real pin.
