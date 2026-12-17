@@ -2,7 +2,7 @@
 
 How to develop and test embedded firmware so that a full regression costs minutes, not days. This document is project-independent. Each project adds its own tests and console commands on top of it.
 
-Status: method written; the Python kit and the firmware component are built through their first user (doorcom v0.3.1) and land here as they prove themselves. Nothing goes into the kit that a real project did not need.
+Status: method written. The Python package and the firmware component are written in this repo step by step, alongside their first user (doorcom v0.3.1). Nothing goes into the kit that a real project did not need.
 
 ## 1. The idea
 

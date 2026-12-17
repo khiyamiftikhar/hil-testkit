@@ -6,4 +6,4 @@ Hardware-in-the-loop testing for embedded projects: a PC resets the boards, driv
 - **`python/`** (planned): pytest helpers: board ports as command-line options, reset, expect-with-timeout, run records.
 - **`esp-idf/components/test_console/`** (planned): development-only serial console with `ver`, `stat` and input override, for ESP-IDF projects.
 
-The Python package and the firmware component are built through their first user, doorcom, and added here once they have proven themselves there.
+The Python package and the firmware component are written here, step by step, alongside their first user (doorcom). Nothing goes in that a real project did not need.
