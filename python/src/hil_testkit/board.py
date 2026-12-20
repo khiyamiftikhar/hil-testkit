@@ -36,6 +36,24 @@ class ExpectTimeout(AssertionError):
     """No received line matched within the timeout. Reported as a test failure."""
 
 
+class CommandError(AssertionError):
+    """The board replied ``T> ERR <command> <reason>``. Reported as a test failure."""
+
+
+def parse_kv(text: str) -> dict:
+    """Parse ``key=value key=value ...`` into a dict; whole numbers become ints."""
+    out = {}
+    for tok in text.split():
+        if "=" not in tok:
+            continue
+        k, v = tok.split("=", 1)
+        try:
+            out[k] = int(v)
+        except ValueError:
+            out[k] = v
+    return out
+
+
 class Line:
     __slots__ = ("t", "wall", "text")
 
@@ -245,6 +263,26 @@ class Board:
         waited = "the deadline" if timeout is None else f"{timeout:g} s"
         last_txt = f" Last line received: {last.wall} {last.text!r}." if last else " Nothing was received."
         raise ExpectTimeout(f"{self.name} ({self.port}): no line matching {pattern!r} within {waited}.{last_txt}")
+
+    def command(self, text: str, timeout: float = 3.0) -> str:
+        """Send a console command and return its reply payload.
+
+        Waits for the hil_console reply line ``T> <command> <payload>`` and
+        returns ``<payload>``. A reply ``T> ERR <command> <reason>`` raises
+        CommandError; no reply in time raises ExpectTimeout (is the console
+        enabled in this build?).
+        """
+        name = text.split()[0]
+        self.write(text)
+        m = self.expect(rf"T> (ERR )?{re.escape(name)}(?:\s+(.*))?$", timeout=timeout)
+        payload = (m.group(2) or "").strip()
+        if m.group(1):
+            raise CommandError(f"{self.name}: command {text!r} failed: {payload}")
+        return payload
+
+    def kv(self, text: str, timeout: float = 3.0) -> dict:
+        """Send a console command whose reply is ``key=value`` pairs; return them as a dict."""
+        return parse_kv(self.command(text, timeout=timeout))
 
     def reconnected_since(self, t: float) -> bool:
         with self._cond:

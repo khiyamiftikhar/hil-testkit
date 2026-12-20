@@ -82,15 +82,16 @@ Every run writes `runs/<date>_<time>/` in the project's test folder (gitignored;
 
 ## 8. The development console
 
-A serial console in development builds, so the PC can ask for state and drive inputs. For ESP-IDF it is built on `esp_console`.
+A serial console in development builds, so the PC can ask for state and drive inputs. For ESP-IDF it is the kit's `hil_console` component (`esp-idf/components/hil_console`), built on `esp_console`. It runs on whichever port ESP-IDF uses for its console: UART, USB-Serial-JTAG or USB-CDC.
 
-- **Reply prefix.** Every reply line starts with `T> `, so the test can tell replies from log lines on the same UART.
+- **Reply format.** One line per reply: `T> <command> <payload>`, or `T> ERR <command> <reason>` when a command fails. The `T> ` prefix lets a test pick replies out from log lines on the same port, and a failing command fails the test on its reply, not on a timeout.
 - **Base commands from the kit:**
-  - `ver`: build identity, project role or name, and anything the project adds (for example IP address).
-  - `stat`: all counters on one line as `key=value` pairs. The project registers its counters; per-instance counters use a prefix (for example `peer2.rx_ok=41`).
-  - `in <name> <press|release|off>`: the input override below. `<name>` is whatever name the project registered; `in list` prints the registered names.
-- **Project commands** are registered by the project with the same reply rules.
-- A command that fails replies `T> ERR <reason>`, so a test fails on the reply, not on a timeout.
+  - `ver`: `T> ver app=<app version> idf=<IDF version> target=<chip>` plus fields the project adds (for example role, node id, IP address).
+  - `stat`: all counters on one line as `key=value` pairs. The project registers providers; per-instance counters use a dotted prefix (for example `peer2.rx_ok=41`). A line that does not fit ends with `truncated=1`.
+  - `in <name> <press|release|off>`: the input override below (added with §9).
+- **Project commands** are registered with `esp_console_cmd_register()` after `hil_console_start()`, and reply with `hil_reply()` / `hil_reply_err()`.
+- **Development builds only.** The component's option `HIL_CONSOLE_ENABLE` depends on `!HIL_RELEASE_BUILD`; the project's release option selects `HIL_RELEASE_BUILD` (for example `config MY_RELEASE_IMAGE ... select HIL_RELEASE_BUILD`), so the two cannot be on together. Without the option, the component's functions are no-ops and the project needs no `#if`.
+- **On the PC:** `board.command("stat")` returns the payload, `board.kv("stat")` returns it as a dict, and an `ERR` reply raises `CommandError`.
 
 ## 9. Input override
 

@@ -1,0 +1,2 @@
+# ESP32-S3 with the console on its native USB port
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

@@ -1,0 +1,2 @@
+# The release option must switch the console off
+CONFIG_DEMO_RELEASE_IMAGE=y

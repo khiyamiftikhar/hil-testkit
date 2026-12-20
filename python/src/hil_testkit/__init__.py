@@ -15,8 +15,8 @@ Tests then get boards from the ``hil`` fixture:
         gate.expect(r"App version:", timeout=5)
 """
 
-from .board import Board, BoardError, ExpectTimeout
+from .board import Board, BoardError, CommandError, ExpectTimeout, parse_kv
 from .plugin import add_board_options
 
-__all__ = ["Board", "BoardError", "ExpectTimeout", "add_board_options"]
-__version__ = "0.1.0"
+__all__ = ["Board", "BoardError", "CommandError", "ExpectTimeout", "add_board_options", "parse_kv"]
+__version__ = "0.2.0"
