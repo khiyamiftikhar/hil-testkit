@@ -24,4 +24,17 @@ if grep -q '^CONFIG_HIL_CONSOLE_ENABLE=y' build_release_esp32/sdkconfig; then
     echo "FAIL: the console is enabled in a release build"; exit 1
 fi
 echo "release build: console off, as required"
+
+# Run the console for real on the host (ESP-IDF's linux target): type ver and
+# stat, check the replies. Catches start-up failures that a build cannot.
+echo; echo "=== linux: run and talk to the console"
+rm -f sdkconfig
+idf.py --preview -B build_linux -D SDKCONFIG=build_linux/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults" \
+    set-target linux build > build_linux.log 2>&1 || { tail -60 build_linux.log; exit 1; }
+( sleep 2; printf 'ver\n'; sleep 1; printf 'stat\n'; sleep 1; printf 'nosuch\n'; sleep 1 ) \
+    | timeout 10 ./build_linux/console_demo.elf > linux_run.log 2>&1 || true
+cat linux_run.log | tr -d '\r' | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'T> |hil_console|Unrecognized|panic|abort' || true
+grep -q 'T> ver app=.* role=demo' linux_run.log || { echo "FAIL: no ver reply"; exit 1; }
+grep -q 'T> stat ticks=[0-9]* uptime_ticks=[0-9]*' linux_run.log || { echo "FAIL: no stat reply"; exit 1; }
+echo "console answered ver and stat"
 echo; echo "=== all builds passed"

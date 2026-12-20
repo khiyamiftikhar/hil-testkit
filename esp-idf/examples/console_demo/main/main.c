@@ -1,7 +1,6 @@
 /* console_demo: how a project uses hil_console. */
 #include <inttypes.h>
 #include "esp_log.h"
-#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hil_console.h"
@@ -18,7 +17,7 @@ static void counters(hil_kv_t *kv, void *ctx)
 {
     (void)ctx;
     hil_kv_u32(kv, "ticks", s_ticks);
-    hil_kv_u32(kv, "uptime_s", (uint32_t)(esp_timer_get_time() / 1000000));
+    hil_kv_u32(kv, "uptime_ticks", (uint32_t)xTaskGetTickCount());
 }
 
 void app_main(void)

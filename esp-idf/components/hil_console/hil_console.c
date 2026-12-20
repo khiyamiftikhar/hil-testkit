@@ -219,7 +219,10 @@ esp_err_t hil_console_start(void)
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t rc = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
     rc.prompt = "hil>";
-    rc.max_history_len = 0;
+    /* At least 1: linenoise rejects 0, and ESP-IDF then tears the console down
+     * after redirecting stdout to the UART driver, so the next log line
+     * recurses until the stack overflows (seen on doorcom S5). */
+    rc.max_history_len = 1;
     rc.task_stack_size = CONFIG_HIL_CONSOLE_TASK_STACK;
     rc.max_cmdline_length = 256;
 
