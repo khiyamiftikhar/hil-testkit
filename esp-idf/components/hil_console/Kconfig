@@ -1,0 +1,40 @@
+menu "hil-testkit console"
+
+    config HIL_RELEASE_BUILD
+        bool
+        default n
+        help
+            Not set directly. A project selects it from its own release option
+            (for example: config MY_RELEASE_IMAGE ... select HIL_RELEASE_BUILD).
+            While it is set, the development console cannot be enabled.
+
+    config HIL_CONSOLE_ENABLE
+        bool "Development test console (hil-testkit)"
+        depends on !HIL_RELEASE_BUILD
+        default n
+        help
+            Starts a serial console on the board's console port (UART,
+            USB-Serial-JTAG or USB-CDC, whichever ESP-IDF uses), so PC tests can
+            ask for build identity (ver) and counters (stat), and run the
+            project's own test commands. Development builds only: it cannot be
+            enabled together with the project's release option.
+
+    config HIL_CONSOLE_LINE_MAX
+        int "Longest reply line (bytes)"
+        depends on HIL_CONSOLE_ENABLE
+        range 256 8192
+        default 2048
+        help
+            ver and stat each reply on one line. A reply that does not fit ends
+            with truncated=1.
+
+    config HIL_CONSOLE_TASK_STACK
+        int "Console task stack (bytes)"
+        depends on HIL_CONSOLE_ENABLE
+        range 3072 16384
+        default 4096
+        help
+            Commands, including the project's ver and stat providers, run on
+            this task.
+
+endmenu

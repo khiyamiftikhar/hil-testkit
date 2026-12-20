@@ -1,0 +1,6 @@
+menu "console_demo"
+    config DEMO_RELEASE_IMAGE
+        bool "Release image (the console must then be off)"
+        default n
+        select HIL_RELEASE_BUILD
+endmenu

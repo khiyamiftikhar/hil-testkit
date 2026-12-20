@@ -1,0 +1,8 @@
+version: "0.2.0"
+description: >
+  hil-testkit development console: a serial console in development builds only,
+  so a PC test can read a board's state (ver, stat) and send it commands.
+  Works on the UART, USB-Serial-JTAG and USB-CDC consoles.
+url: "https://github.com/khiyamiftikhar/hil-testkit"
+dependencies:
+  idf: ">=5.1"

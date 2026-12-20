@@ -77,3 +77,29 @@ def test_missing_port_is_a_board_error(tmp_path):
     with pytest.raises(BoardError) as e:
         b.open()
     assert "gate" in str(e.value) and "no-such-port" in str(e.value)
+
+
+def test_parse_kv():
+    from hil_testkit import parse_kv
+    assert parse_kv("a=1 b=x peer1.rx_ok=42 neg=-3 junk") == {"a": 1, "b": "x", "peer1.rx_ok": 42, "neg": -3}
+
+
+def test_command_returns_payload(board):
+    # loop:// echoes: put the board's reply on the line, then send the command.
+    board.write("hil> I (100) tag: a log line on the same port")
+    board.write("T> stat peer1.rx_ok=12 underruns=0")
+    assert board.kv("stat", timeout=2) == {"peer1.rx_ok": 12, "underruns": 0}
+
+
+def test_command_error_reply(board):
+    from hil_testkit import CommandError
+    board.write("T> ERR in no input named 'tlak'")
+    with pytest.raises(CommandError) as e:
+        board.command("in tlak press", timeout=2)
+    assert "no input named" in str(e.value)
+
+
+def test_command_without_reply_times_out(board):
+    with pytest.raises(ExpectTimeout) as e:
+        board.command("ver", timeout=0.3)
+    assert "T> " in str(e.value)

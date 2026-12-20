@@ -7,7 +7,7 @@ pytest helpers for hardware-in-the-loop tests. See `../docs/workflow.md` for the
 From a project's pinned requirements file, for example:
 
 ```
-hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.1.0#subdirectory=python
+hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.2.0#subdirectory=python
 ```
 
 Installing it registers a pytest plugin; nothing needs importing to enable it.
@@ -45,6 +45,8 @@ def test_boot(hil):
 | `write(text)` | Send one line, for example a console command. |
 | `mark(text)` | Write a marker into the log; later searches start after it. |
 | `find_last(pattern)` | Last match anywhere in the run's log, without moving the search position. |
+| `command(text, timeout=3)` | Send a console command; return the payload of its `T> <command> <payload>` reply. `T> ERR ...` raises `CommandError`. |
+| `kv(text, timeout=3)` | Same, with the payload parsed from `key=value` pairs into a dict (whole numbers as ints). |
 | `reset_at`, `reconnected_since(t)` | Time of the last reset; whether the port dropped and came back (native-USB boards do this when they reset). |
 
 Boards stay open for the whole run. A board whose port drops (as native USB does during reset) is reopened automatically for up to 8 s.

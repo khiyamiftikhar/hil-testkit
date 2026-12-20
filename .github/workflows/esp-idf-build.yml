@@ -1,0 +1,20 @@
+name: esp-idf build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space   # the ESP-IDF image needs it
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force
+      - uses: actions/checkout@v4
+      - name: Build console_demo (UART on ESP32, USB-Serial-JTAG on ESP32-S3, release check)
+        run: >
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work
+          espressif/idf:v6.0.3
+          bash esp-idf/tools/ci_build.sh
