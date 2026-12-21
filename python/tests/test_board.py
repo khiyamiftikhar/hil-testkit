@@ -84,22 +84,56 @@ def test_parse_kv():
     assert parse_kv("a=1 b=x peer1.rx_ok=42 neg=-3 junk") == {"a": 1, "b": "x", "peer1.rx_ok": 42, "neg": -3}
 
 
-def test_command_returns_payload(board):
-    # loop:// echoes: put the board's reply on the line, then send the command.
-    board.write("hil> I (100) tag: a log line on the same port")
-    board.write("T> stat peer1.rx_ok=12 underruns=0")
-    assert board.kv("stat", timeout=2) == {"peer1.rx_ok": 12, "underruns": 0}
+class _ReplyingBoard(Board):
+    """loop:// echoes what is written; make it also answer like a board would."""
+    def __init__(self, *a, replies=None, **kw):
+        super().__init__(*a, **kw)
+        self.replies = replies or {}
+
+    def write(self, text):
+        super().write(text)
+        for line in self.replies.get(text, []):
+            super().write(line)
 
 
-def test_command_error_reply(board):
+@pytest.fixture
+def replying(tmp_path):
+    b = _ReplyingBoard("dut", "loop://", 115200, tmp_path / "dut.log").open()
+    yield b
+    b.close()
+
+
+def test_command_returns_payload(replying):
+    replying.replies["stat"] = ["hil> I (100) tag: a log line", "T> stat peer1.rx_ok=12 underruns=0"]
+    assert replying.kv("stat", timeout=2) == {"peer1.rx_ok": 12, "underruns": 0}
+
+
+def test_command_error_reply(replying):
     from hil_testkit import CommandError
-    board.write("T> ERR in no input named 'tlak'")
+    replying.replies["in tlak press"] = ["T> ERR in no input named 'tlak'"]
     with pytest.raises(CommandError) as e:
-        board.command("in tlak press", timeout=2)
+        replying.command("in tlak press", timeout=2)
     assert "no input named" in str(e.value)
+
+
+def test_command_does_not_skip_log_lines(replying):
+    # The board logs a reaction, then answers the next command: the log line
+    # must still be expectable after the command returns.
+    replying.replies["in spk release"] = ["I (5) spk: speaker OFF", "T> in spk release"]
+    replying.replies["in spk off"] = ["T> in spk off"]
+    replying.command("in spk release", timeout=2)
+    replying.command("in spk off", timeout=2)
+    replying.expect("speaker OFF", timeout=1)
+
+
+def test_old_reply_is_not_taken_for_a_new_command(replying):
+    replying.write("T> stat old=1")                 # a reply from before
+    replying.expect("old=1", timeout=2)            # (wait until it has arrived)
+    replying.replies["stat"] = ["T> stat new=2"]
+    assert replying.kv("stat", timeout=2) == {"new": 2}
 
 
 def test_command_without_reply_times_out(board):
     with pytest.raises(ExpectTimeout) as e:
         board.command("ver", timeout=0.3)
-    assert "T> " in str(e.value)
+    assert "no reply to 'ver'" in str(e.value) and "App version" in str(e.value)
