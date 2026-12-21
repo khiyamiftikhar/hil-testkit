@@ -88,7 +88,7 @@ A serial console in development builds, so the PC can ask for state and drive in
 - **Base commands from the kit:**
   - `ver`: `T> ver app=<app version> idf=<IDF version> target=<chip>` plus fields the project adds (for example role, node id, IP address).
   - `stat`: all counters on one line as `key=value` pairs. The project registers providers; per-instance counters use a dotted prefix (for example `peer2.rx_ok=41`). A line that does not fit ends with `truncated=1`.
-  - `in <name> <press|release|off>`: the input override below (added with §9).
+  - `in <name> <press|release|off>`: the input override below. Replies `T> in <name> <mode>`; `in list` replies `T> in list <name>=<mode> ...`.
 - **Project commands** are registered with `esp_console_cmd_register()` after `hil_console_start()`, and reply with `hil_reply()` / `hil_reply_err()`.
 - **Development builds only.** The component's option `HIL_CONSOLE_ENABLE` depends on `!HIL_RELEASE_BUILD`; the project's release option selects `HIL_RELEASE_BUILD` (for example `config MY_RELEASE_IMAGE ... select HIL_RELEASE_BUILD`), so the two cannot be on together. Without the option, the component's functions are no-ops and the project needs no `#if`.
 - **On the PC:** `board.command("stat")` returns the payload, `board.kv("stat")` returns it as a dict, and an `ERR` reply raises `CommandError`.
@@ -98,7 +98,7 @@ A serial console in development builds, so the PC can ask for state and drive in
 Lets the PC press buttons (or drive any digital input) without bypassing the firmware's own input handling.
 
 - The kit knows nothing about what an input does. At startup the project registers each input with a name of its choosing and how to read it (for example a GPIO number and its active level). The kit only keeps a table of names, modes and read functions.
-- The project's input code reads one **effective level** per input through the kit's hook instead of reading the pin directly.
+- The project's input code reads one **effective level** per input through the kit's hook instead of reading the pin directly. For ESP-IDF: `hil_input_register("talk", TALK_GPIO)` once, then wherever the pin is read, `active = hil_input_apply(TALK_GPIO, active)`.
 - Each input is in one of three modes:
   - `off` (the default at boot): effective level = the real pin.
   - `press`: effective level = active, whatever the pin says.

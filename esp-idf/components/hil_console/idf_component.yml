@@ -1,4 +1,4 @@
-version: "0.2.1"
+version: "0.3.0"
 description: >
   hil-testkit development console: a serial console in development builds only,
   so a PC test can read a board's state (ver, stat) and send it commands.
