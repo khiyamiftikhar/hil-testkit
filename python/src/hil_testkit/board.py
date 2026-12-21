@@ -271,10 +271,33 @@ class Board:
         returns ``<payload>``. A reply ``T> ERR <command> <reason>`` raises
         CommandError; no reply in time raises ExpectTimeout (is the console
         enabled in this build?).
+
+        Does not move expect()'s search position: log lines that arrive
+        around the reply can still be expected afterwards.
         """
         name = text.split()[0]
+        rx = re.compile(rf"T> (ERR )?{re.escape(name)}(?:\s+(.*))?$")
+        with self._cond:
+            start = len(self._lines)
         self.write(text)
-        m = self.expect(rf"T> (ERR )?{re.escape(name)}(?:\s+(.*))?$", timeout=timeout)
+        deadline = time.monotonic() + timeout
+        m = None
+        with self._cond:
+            i = start
+            while m is None:
+                while i < len(self._lines) and m is None:
+                    m = rx.search(self._lines[i].text)
+                    i += 1
+                if m is not None:
+                    break
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self._cond.wait(timeout=min(left, 0.2))
+        if m is None:
+            raise ExpectTimeout(
+                f"{self.name} ({self.port}): no reply to {text!r} within {timeout:g} s. "
+                f"Is the test console in this build? Check the board's App version.")
         payload = (m.group(2) or "").strip()
         if m.group(1):
             raise CommandError(f"{self.name}: command {text!r} failed: {payload}")

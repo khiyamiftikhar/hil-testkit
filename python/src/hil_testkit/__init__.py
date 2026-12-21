@@ -19,4 +19,4 @@ from .board import Board, BoardError, CommandError, ExpectTimeout, parse_kv
 from .plugin import add_board_options
 
 __all__ = ["Board", "BoardError", "CommandError", "ExpectTimeout", "add_board_options", "parse_kv"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

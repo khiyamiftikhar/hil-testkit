@@ -7,7 +7,7 @@ pytest helpers for hardware-in-the-loop tests. See `../docs/workflow.md` for the
 From a project's pinned requirements file, for example:
 
 ```
-hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.2.0#subdirectory=python
+hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.3.0#subdirectory=python
 ```
 
 Installing it registers a pytest plugin; nothing needs importing to enable it.
@@ -45,7 +45,7 @@ def test_boot(hil):
 | `write(text)` | Send one line, for example a console command. |
 | `mark(text)` | Write a marker into the log; later searches start after it. |
 | `find_last(pattern)` | Last match anywhere in the run's log, without moving the search position. |
-| `command(text, timeout=3)` | Send a console command; return the payload of its `T> <command> <payload>` reply. `T> ERR ...` raises `CommandError`. |
+| `command(text, timeout=3)` | Send a console command; return the payload of its `T> <command> <payload>` reply. `T> ERR ...` raises `CommandError`. Only replies after the command count, and `expect()`'s search position is not moved, so log lines around the reply can still be expected. |
 | `kv(text, timeout=3)` | Same, with the payload parsed from `key=value` pairs into a dict (whole numbers as ints). |
 | `reset_at`, `reconnected_since(t)` | Time of the last reset; whether the port dropped and came back (native-USB boards do this when they reset). |
 

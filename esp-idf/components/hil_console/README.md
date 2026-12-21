@@ -11,7 +11,7 @@ dependencies:
   hil_console:
     git: https://github.com/khiyamiftikhar/hil-testkit.git
     path: esp-idf/components/hil_console
-    version: v0.2.0
+    version: v0.3.0
 ```
 
 The project's release option must select `HIL_RELEASE_BUILD`:
@@ -43,6 +43,20 @@ void app_main(void)
 }
 ```
 
-Replies: `T> ver app=... idf=... target=... <project fields>`, `T> stat <key>=<value> ...`, errors `T> ERR <command> <reason>`.
+## Input override
+
+Let the PC press the project's buttons (workflow §9):
+
+```c
+hil_input_register("talk", TALK_GPIO);            /* once: a name and an id */
+
+/* where the project reads the pin: */
+bool active = (gpio_get_level(TALK_GPIO) == 0);
+active = hil_input_apply(TALK_GPIO, active);       /* effective level */
+```
+
+The PC then sends `in talk press`, `in talk release` or `in talk off` (back to the real pin). Debounce and everything after the effective level are unchanged.
+
+Replies: `T> ver app=... idf=... target=... <project fields>`, `T> stat <key>=<value> ...`, `T> in <name> <mode>`, errors `T> ERR <command> <reason>`.
 
 The console uses the port ESP-IDF's console is on (`CONFIG_ESP_CONSOLE_UART_*`, `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG`, `CONFIG_ESP_CONSOLE_USB_CDC`). Its prompt `hil>` appears in the log; log lines printed while it waits can follow the prompt on the same line.

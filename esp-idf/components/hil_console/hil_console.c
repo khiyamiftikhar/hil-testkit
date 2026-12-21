@@ -22,6 +22,8 @@ esp_err_t hil_console_add_stat(hil_kv_fn_t fn, void *ctx) { (void)fn; (void)ctx;
 esp_err_t hil_console_start(void) { return ESP_ERR_NOT_SUPPORTED; }
 void hil_reply(const char *fmt, ...) { (void)fmt; }
 void hil_reply_err(const char *fmt, ...) { (void)fmt; }
+esp_err_t hil_input_register(const char *name, int id) { (void)name; (void)id; return ESP_OK; }
+bool hil_input_apply(int id, bool real_active) { (void)id; return real_active; }
 
 #else
 
@@ -32,6 +34,7 @@ void hil_reply_err(const char *fmt, ...) { (void)fmt; }
 
 #define MAX_PROVIDERS 8
 #define PREFIX        "T> "
+#define HIL_CONSOLE_VERSION "0.3.0"
 
 static const char *TAG = "hil_console";
 
@@ -46,6 +49,18 @@ typedef struct {
     hil_kv_fn_t fn;
     void       *ctx;
 } provider_t;
+
+typedef enum { IN_OFF = 0, IN_PRESS, IN_RELEASE } in_mode_t;
+
+typedef struct {
+    char              name[16];
+    int               id;
+    volatile uint8_t  mode;     /* in_mode_t; written by the console task, read by the input's task */
+} input_t;
+
+#define MAX_INPUTS 8
+static input_t    s_inputs[MAX_INPUTS];
+static volatile size_t s_n_inputs;
 
 static provider_t s_ver[MAX_PROVIDERS], s_stat[MAX_PROVIDERS];
 static size_t     s_n_ver, s_n_stat;
@@ -182,6 +197,86 @@ static esp_err_t add(provider_t *list, size_t *n, hil_kv_fn_t fn, void *ctx)
 esp_err_t hil_console_add_ver(hil_kv_fn_t fn, void *ctx)  { return add(s_ver, &s_n_ver, fn, ctx); }
 esp_err_t hil_console_add_stat(hil_kv_fn_t fn, void *ctx) { return add(s_stat, &s_n_stat, fn, ctx); }
 
+/* ------------------------------------------------------------------ inputs */
+
+esp_err_t hil_input_register(const char *name, int id)
+{
+    if (name == NULL || name[0] == '\0' || strlen(name) >= sizeof s_inputs[0].name || strchr(name, ' ')) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    for (size_t i = 0; i < s_n_inputs; i++) {
+        if (strcmp(s_inputs[i].name, name) == 0 || s_inputs[i].id == id) {
+            return ESP_ERR_INVALID_STATE;
+        }
+    }
+    if (s_n_inputs >= MAX_INPUTS) {
+        return ESP_ERR_NO_MEM;
+    }
+    input_t *in = &s_inputs[s_n_inputs];
+    strcpy(in->name, name);
+    in->id = id;
+    in->mode = IN_OFF;
+    s_n_inputs++;          /* published last: readers see a complete entry */
+    return ESP_OK;
+}
+
+bool hil_input_apply(int id, bool real_active)
+{
+    const size_t n = s_n_inputs;
+    for (size_t i = 0; i < n; i++) {
+        if (s_inputs[i].id == id) {
+            switch (s_inputs[i].mode) {
+            case IN_PRESS:   return true;
+            case IN_RELEASE: return false;
+            default:         return real_active;
+            }
+        }
+    }
+    return real_active;
+}
+
+static const char *mode_name(uint8_t m)
+{
+    return m == IN_PRESS ? "press" : m == IN_RELEASE ? "release" : "off";
+}
+
+static int cmd_in(int argc, char **argv)
+{
+    if (argc == 2 && strcmp(argv[1], "list") == 0) {
+        hil_kv_t kv;
+        kv_begin(&kv, "in list");
+        for (size_t i = 0; i < s_n_inputs; i++) {
+            hil_kv_str(&kv, s_inputs[i].name, mode_name(s_inputs[i].mode));
+        }
+        kv_send(&kv);
+        return 0;
+    }
+    if (argc != 3) {
+        hil_reply_err("in usage: in <name> <press|release|off> | in list");
+        return 0;
+    }
+    uint8_t mode;
+    if (strcmp(argv[2], "press") == 0) {
+        mode = IN_PRESS;
+    } else if (strcmp(argv[2], "release") == 0) {
+        mode = IN_RELEASE;
+    } else if (strcmp(argv[2], "off") == 0) {
+        mode = IN_OFF;
+    } else {
+        hil_reply_err("in unknown mode '%s' (press, release or off)", argv[2]);
+        return 0;
+    }
+    for (size_t i = 0; i < s_n_inputs; i++) {
+        if (strcmp(s_inputs[i].name, argv[1]) == 0) {
+            s_inputs[i].mode = mode;
+            hil_reply("in %s %s", s_inputs[i].name, mode_name(mode));
+            return 0;
+        }
+    }
+    hil_reply_err("in no input named '%s'", argv[1]);
+    return 0;
+}
+
 /* ------------------------------------------------------------------ commands */
 
 static int cmd_ver(int argc, char **argv)
@@ -251,6 +346,8 @@ esp_err_t hil_console_start(void)
     const esp_console_cmd_t cmds[] = {
         { .command = "ver",  .help = "build identity and project fields", .func = cmd_ver },
         { .command = "stat", .help = "all counters on one line",          .func = cmd_stat },
+        { .command = "in",   .help = "in <name> <press|release|off> | in list: input override",
+          .func = cmd_in },
     };
     for (size_t i = 0; i < sizeof cmds / sizeof cmds[0]; i++) {
         if ((err = esp_console_cmd_register(&cmds[i])) != ESP_OK) {
@@ -263,7 +360,7 @@ esp_err_t hil_console_start(void)
         return err;
     }
     s_started = true;
-    ESP_LOGI(TAG, "development console on %s (ver, stat, help)", port);
+    ESP_LOGI(TAG, "hil_console %s: development console on %s (ver, stat, in, help)", HIL_CONSOLE_VERSION, port);
     return ESP_OK;
 }
 
