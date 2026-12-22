@@ -137,3 +137,12 @@ def test_command_without_reply_times_out(board):
     with pytest.raises(ExpectTimeout) as e:
         board.command("ver", timeout=0.3)
     assert "no reply to 'ver'" in str(e.value) and "App version" in str(e.value)
+
+
+def test_last_line_has_arrival_time(board):
+    board.write("early line")
+    time.sleep(0.5)                       # arrives well before expect() is called
+    before_call = time.monotonic()
+    board.expect("early line", timeout=2)
+    assert board.last_line.text == "early line"
+    assert board.last_line.t < before_call - 0.3

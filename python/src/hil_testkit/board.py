@@ -87,6 +87,7 @@ class Board:
         self._thread: Optional[threading.Thread] = None
 
         self.reset_at: Optional[float] = None   # monotonic time of the last reset()
+        self.last_line: Optional[Line] = None   # the line the last expect() matched
         self.reconnects: List[float] = []       # monotonic times the port came back
 
     # ------------------------------------------------------------------ open / close
@@ -243,6 +244,11 @@ class Board:
         Give either ``timeout`` (seconds from now) or ``deadline`` (a
         time.monotonic() value). On success the search position moves past the
         matching line, so a sequence of expect() calls checks order.
+
+        ``last_line`` is set to the matched line: ``last_line.t`` is when it
+        arrived (time.monotonic()), which is the time to use for measuring
+        gaps between lines. The time expect() returns can be much later, when
+        the line arrived before expect() was called.
         """
         if deadline is None:
             deadline = time.monotonic() + (10.0 if timeout is None else timeout)
@@ -253,6 +259,7 @@ class Board:
                     m = rx.search(self._lines[i].text)
                     if m:
                         self._cursor = i + 1
+                        self.last_line = self._lines[i]
                         return m
                 self._cursor = len(self._lines)
                 left = deadline - time.monotonic()
