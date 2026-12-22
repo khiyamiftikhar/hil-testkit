@@ -7,7 +7,7 @@ pytest helpers for hardware-in-the-loop tests. See `../docs/workflow.md` for the
 From a project's pinned requirements file, for example:
 
 ```
-hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.3.0#subdirectory=python
+hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.3.1#subdirectory=python
 ```
 
 Installing it registers a pytest plugin; nothing needs importing to enable it.
@@ -42,6 +42,7 @@ def test_boot(hil):
 |---|---|
 | `reset()` | Hard reset through RTS (DTR kept inactive, so the chip boots normally). Later `expect()` calls search only lines received after it. |
 | `expect(pattern, timeout=…)` or `expect(pattern, deadline=…)` | Wait for a line matching the regular expression. Returns the match. Moves the search position past that line, so consecutive calls check order. Raises `ExpectTimeout` (a test failure) naming the pattern and the last line received. |
+| `last_line` | The line the last `expect()` matched. `last_line.t` is when it arrived (`time.monotonic()`): use it to measure time between lines, not the time `expect()` returned. |
 | `write(text)` | Send one line, for example a console command. |
 | `mark(text)` | Write a marker into the log; later searches start after it. |
 | `find_last(pattern)` | Last match anywhere in the run's log, without moving the search position. |
