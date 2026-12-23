@@ -24,6 +24,8 @@ void hil_reply(const char *fmt, ...) { (void)fmt; }
 void hil_reply_err(const char *fmt, ...) { (void)fmt; }
 esp_err_t hil_input_register(const char *name, int id) { (void)name; (void)id; return ESP_OK; }
 bool hil_input_apply(int id, bool real_active) { (void)id; return real_active; }
+esp_err_t hil_output_register(const char *name, int id) { (void)name; (void)id; return ESP_OK; }
+void hil_output_set(int id, bool on) { (void)id; (void)on; }
 
 #else
 
@@ -34,7 +36,7 @@ bool hil_input_apply(int id, bool real_active) { (void)id; return real_active; }
 
 #define MAX_PROVIDERS 8
 #define PREFIX        "T> "
-#define HIL_CONSOLE_VERSION "0.3.0"
+#define HIL_CONSOLE_VERSION "0.4.0"
 
 static const char *TAG = "hil_console";
 
@@ -61,6 +63,16 @@ typedef struct {
 #define MAX_INPUTS 8
 static input_t    s_inputs[MAX_INPUTS];
 static volatile size_t s_n_inputs;
+
+typedef struct {
+    char             name[16];
+    int              id;
+    volatile uint8_t level;     /* written by the project's tasks, read by the console task */
+} output_t;
+
+#define MAX_OUTPUTS 16
+static output_t   s_outputs[MAX_OUTPUTS];
+static volatile size_t s_n_outputs;
 
 static provider_t s_ver[MAX_PROVIDERS], s_stat[MAX_PROVIDERS];
 static size_t     s_n_ver, s_n_stat;
@@ -235,6 +247,52 @@ bool hil_input_apply(int id, bool real_active)
     return real_active;
 }
 
+/* ------------------------------------------------------------------ outputs */
+
+esp_err_t hil_output_register(const char *name, int id)
+{
+    if (name == NULL || name[0] == '\0' || strlen(name) >= sizeof s_outputs[0].name || strchr(name, ' ')) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    for (size_t i = 0; i < s_n_outputs; i++) {
+        if (strcmp(s_outputs[i].name, name) == 0 || s_outputs[i].id == id) {
+            return ESP_ERR_INVALID_STATE;
+        }
+    }
+    if (s_n_outputs >= MAX_OUTPUTS) {
+        return ESP_ERR_NO_MEM;
+    }
+    output_t *o = &s_outputs[s_n_outputs];
+    strcpy(o->name, name);
+    o->id = id;
+    o->level = 0;
+    s_n_outputs++;
+    return ESP_OK;
+}
+
+void hil_output_set(int id, bool on)
+{
+    const size_t n = s_n_outputs;
+    for (size_t i = 0; i < n; i++) {
+        if (s_outputs[i].id == id) {
+            s_outputs[i].level = on ? 1 : 0;
+            return;
+        }
+    }
+}
+
+static int cmd_out(int argc, char **argv)
+{
+    (void)argc; (void)argv;
+    hil_kv_t kv;
+    kv_begin(&kv, "out");
+    for (size_t i = 0; i < s_n_outputs; i++) {
+        hil_kv_u32(&kv, s_outputs[i].name, s_outputs[i].level);
+    }
+    kv_send(&kv);
+    return 0;
+}
+
 static const char *mode_name(uint8_t m)
 {
     return m == IN_PRESS ? "press" : m == IN_RELEASE ? "release" : "off";
@@ -348,6 +406,7 @@ esp_err_t hil_console_start(void)
         { .command = "stat", .help = "all counters on one line",          .func = cmd_stat },
         { .command = "in",   .help = "in <name> <press|release|off> | in list: input override",
           .func = cmd_in },
+        { .command = "out",  .help = "last level driven on each registered output", .func = cmd_out },
     };
     for (size_t i = 0; i < sizeof cmds / sizeof cmds[0]; i++) {
         if ((err = esp_console_cmd_register(&cmds[i])) != ESP_OK) {
@@ -360,7 +419,7 @@ esp_err_t hil_console_start(void)
         return err;
     }
     s_started = true;
-    ESP_LOGI(TAG, "hil_console %s: development console on %s (ver, stat, in, help)", HIL_CONSOLE_VERSION, port);
+    ESP_LOGI(TAG, "hil_console %s: development console on %s (ver, stat, in, out, help)", HIL_CONSOLE_VERSION, port);
     return ESP_OK;
 }
 

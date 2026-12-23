@@ -17,6 +17,7 @@
  *     stat   T> stat <key>=<value> ...   (all counters registered by the project)
  *     in     T> in <name> <press|release|off>   (input override, below)
  *            T> in list <name>=<mode> ...
+ *     out    T> out <name>=<0|1> ...           (output observer, below)
  *
  * Usage:
  *     hil_console_add_ver(my_ver_fields, NULL);     // optional, before start
@@ -79,6 +80,24 @@ esp_err_t hil_input_register(const char *name, int id);
 
 /* The effective active level of input ``id`` given its real active level. */
 bool hil_input_apply(int id, bool real_active);
+
+/* ------------------------------------------------------------------ output observer
+ *
+ * Lets a PC test see the level the firmware drives on its digital outputs
+ * (LEDs), to check the logic that decides them (docs/workflow.md §9). It does
+ * not check the output physically works: that stays a manual check.
+ *
+ * The project registers each output with a name and an id (for example its
+ * GPIO number), and wherever it sets the output it also calls
+ * hil_output_set(id, on). `out` prints the last level of every output, and 0
+ * for one never set. Without CONFIG_HIL_CONSOLE_ENABLE both are no-ops.
+ */
+
+/* Register an output. Up to 16; call before or after hil_console_start(). */
+esp_err_t hil_output_register(const char *name, int id);
+
+/* Record the level just driven on output ``id``. Unregistered ids are ignored. */
+void hil_output_set(int id, bool on);
 
 /* One reply line: "T> " followed by the formatted text and a newline.
  * By convention the text starts with the command name. */
