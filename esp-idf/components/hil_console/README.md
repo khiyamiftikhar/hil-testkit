@@ -11,7 +11,7 @@ dependencies:
   hil_console:
     git: https://github.com/khiyamiftikhar/hil-testkit.git
     path: esp-idf/components/hil_console
-    version: v0.3.0
+    version: v0.4.0
 ```
 
 The project's release option must select `HIL_RELEASE_BUILD`:
@@ -56,6 +56,19 @@ active = hil_input_apply(TALK_GPIO, active);       /* effective level */
 ```
 
 The PC then sends `in talk press`, `in talk release` or `in talk off` (back to the real pin). Debounce and everything after the effective level are unchanged.
+
+## Output observer
+
+Let the PC see what the firmware drives on its LEDs:
+
+```c
+hil_output_register("spk_led", SPK_LED_GPIO);     /* once */
+
+gpio_set_level(SPK_LED_GPIO, on);
+hil_output_set(SPK_LED_GPIO, on);                  /* wherever it is driven */
+```
+
+`out` replies `T> out spk_led=1 ...`.
 
 Replies: `T> ver app=... idf=... target=... <project fields>`, `T> stat <key>=<value> ...`, `T> in <name> <mode>`, errors `T> ERR <command> <reason>`.
 
