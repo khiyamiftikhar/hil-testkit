@@ -7,7 +7,7 @@ pytest helpers for hardware-in-the-loop tests. See `../docs/workflow.md` for the
 From a project's pinned requirements file, for example:
 
 ```
-hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.4.0#subdirectory=python
+hil-testkit @ git+https://github.com/khiyamiftikhar/hil-testkit@v0.4.1#subdirectory=python
 ```
 
 Installing it registers a pytest plugin; nothing needs importing to enable it.
