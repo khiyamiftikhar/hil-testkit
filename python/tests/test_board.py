@@ -146,3 +146,17 @@ def test_last_line_has_arrival_time(board):
     board.expect("early line", timeout=2)
     assert board.last_line.text == "early line"
     assert board.last_line.t < before_call - 0.3
+
+
+def test_hold_reset_starts_a_new_search(board):
+    board.write("before")
+    board.expect("before", timeout=2)
+    board.hold_reset(True)
+    board.write("old")                    # arrives while "held"; loop:// has no chip
+    board.expect("old", timeout=2)
+    board.hold_reset(False)               # release = boot: search starts afresh
+    assert board.reset_at is not None
+    board.write("after")
+    board.expect("after", timeout=2)
+    text = board.log_path.read_text(encoding="utf-8")
+    assert "held in reset" in text and "released from reset" in text

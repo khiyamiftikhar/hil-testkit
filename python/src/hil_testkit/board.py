@@ -228,6 +228,28 @@ class Board:
             # reopens the port.
             pass
 
+    def hold_reset(self, hold: bool = True) -> None:
+        """Hold the chip in reset (``hold=True``) until ``hold_reset(False)``.
+
+        Keeps RTS asserted (EN low on the usual auto-reset circuit), so the
+        board is off as far as the rest of the system can tell: no Wi-Fi, no
+        traffic. Releasing it boots the board, like reset(): later expect()
+        calls search only lines from the new boot. Works through a USB-UART
+        bridge with the auto-reset circuit, not through a chip's native USB
+        port (that port disappears while the chip is in reset).
+        """
+        self._note("--- held in reset (RTS on)" if hold else "--- released from reset (RTS off)")
+        if not hold:
+            with self._cond:
+                self._cursor = len(self._lines)
+            self.reset_at = time.monotonic()
+        try:
+            self._ser.dtr = False
+            self._ser.rts = bool(hold)
+            self._ser.dtr = self._ser.dtr    # Windows: makes the RTS change take effect
+        except (serial.SerialException, OSError):
+            pass
+
     def mark(self, text: str) -> None:
         """Write a marker into the log and search only after it from now on."""
         with self._cond:
